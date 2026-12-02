@@ -1,7 +1,8 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import './App.css'
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://192.168.1.5:5001').replace(/\/$/, '')
+const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim()
+const API_BASE_URL = (configuredApiBaseUrl || (import.meta.env.DEV ? 'http://localhost:5001' : '')).replace(/\/$/, '')
 const TOKEN_KEY = 'expense-tracker-admin-token'
 const adminPages = [
   { name: 'Overview', icon: 'grid' },
@@ -32,6 +33,10 @@ const methodRoutes = [
 ]
 
 async function requestApi(path, { token, method = 'GET', body } = {}) {
+  if (!API_BASE_URL) {
+    throw new Error('Backend API URL is not configured for this deployment.')
+  }
+
   const response = await fetch(`${API_BASE_URL}${path}`, {
     method,
     headers: {
@@ -686,7 +691,7 @@ function AdminApp() {
               setDatabaseOffset(value)
             }}
           />}
-          <footer className="admin-footer"><span>Protected admin management</span><span>API: {API_BASE_URL}</span><span>Database: expense_tracker</span></footer>
+          <footer className="admin-footer"><span>Protected admin management</span><span>API: {API_BASE_URL || 'Not configured'}</span><span>Database: expense_tracker</span></footer>
         </div>
       </main>
       {dialog && <AdminRecordDialog key={`${dialog.type}-${dialog.record?.id || 'new'}`} dialog={dialog} users={financeUsers.length ? financeUsers : usersData.users} loading={mutationLoading} onClose={() => setDialog(null)} onSave={(values) => {
@@ -727,7 +732,7 @@ function LoginPanel({ mobile, setMobile, otp, setOtp, setOtpSent, otpSent, devel
         <button className="resend-link" type="button" onClick={() => { setOtpSent(false); setOtp('') }}>Use a different number</button>
       </form>}
       {error && <div className="login-error" role="alert">{error}</div>}
-      <div className="login-security"><Icon name="shield" size={15} /> Admin APIs require the mobile number configured in backend/.env</div>
+      <div className="login-security"><Icon name="shield" size={15} /> Admin APIs require the mobile number configured on the backend.</div>
     </section>
   </main>
 }
