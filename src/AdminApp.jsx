@@ -343,7 +343,9 @@ function AdminApp() {
       setOtpSent(true)
       setDevelopmentOtp(data.otp || '')
     } catch (error) {
-      setErrorMessage(error.message)
+      setErrorMessage(error.status === 503
+        ? 'OTP sign-in is unavailable right now. Please contact the administrator.'
+        : error.message)
     } finally {
       setLoginLoading(false)
     }
