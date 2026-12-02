@@ -108,9 +108,7 @@ function AdminApp() {
   const [token, setToken] = useState(() => sessionStorage.getItem(TOKEN_KEY) || '')
   const [activePage, setActivePage] = useState('Overview')
   const [mobile, setMobile] = useState('')
-  const [otp, setOtp] = useState('')
-  const [otpSent, setOtpSent] = useState(false)
-  const [developmentOtp, setDevelopmentOtp] = useState('')
+  const [password, setPassword] = useState('')
   const [loginLoading, setLoginLoading] = useState(false)
   const [pageLoading, setPageLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState('')
@@ -325,7 +323,7 @@ function AdminApp() {
     return () => { active = false }
   }, [activePage, token, refreshVersion, financeUserSearch, handleAuthFailure])
 
-  async function sendOtp(event) {
+  async function loginAdmin(event) {
     event.preventDefault()
     const normalizedMobile = mobile.replace(/\D/g, '')
     if (!/^[6-9]\d{9}$/.test(normalizedMobile)) {
@@ -335,40 +333,17 @@ function AdminApp() {
     try {
       setLoginLoading(true)
       setErrorMessage('')
-      const data = await requestApi('/api/auth/otp/send', {
+      const data = await requestApi('/api/auth/admin/login', {
         method: 'POST',
-        body: { mobile: normalizedMobile },
-      })
-      setMobile(normalizedMobile)
-      setOtpSent(true)
-      setDevelopmentOtp(data.otp || '')
-    } catch (error) {
-      setErrorMessage(error.status === 503
-        ? 'OTP sign-in is unavailable right now. Please contact the administrator.'
-        : error.message)
-    } finally {
-      setLoginLoading(false)
-    }
-  }
-
-  async function verifyOtp(event) {
-    event.preventDefault()
-    if (!/^\d{4}$/.test(otp)) {
-      setErrorMessage('Enter the 4-digit OTP.')
-      return
-    }
-    try {
-      setLoginLoading(true)
-      setErrorMessage('')
-      const data = await requestApi('/api/auth/otp/verify', {
-        method: 'POST',
-        body: { mobile, otp },
+        body: { mobile: normalizedMobile, password },
       })
       setDashboardUsersLoading(true)
       setToken(data.token)
-      setDevelopmentOtp('')
+      setPassword('')
     } catch (error) {
-      setErrorMessage(error.message)
+      setErrorMessage(error.status === 503
+        ? 'Admin password login is not configured. Please contact the administrator.'
+        : error.message)
     } finally {
       setLoginLoading(false)
     }
@@ -566,15 +541,11 @@ function AdminApp() {
     return <LoginPanel
       mobile={mobile}
       setMobile={setMobile}
-      otp={otp}
-      setOtp={setOtp}
-      setOtpSent={setOtpSent}
-      otpSent={otpSent}
-      developmentOtp={developmentOtp}
+      password={password}
+      setPassword={setPassword}
       loading={loginLoading}
       error={errorMessage}
-      onSendOtp={sendOtp}
-      onVerifyOtp={verifyOtp}
+      onLogin={loginAdmin}
     />
   }
 
@@ -714,27 +685,23 @@ function AdminApp() {
   )
 }
 
-function LoginPanel({ mobile, setMobile, otp, setOtp, setOtpSent, otpSent, developmentOtp, loading, error, onSendOtp, onVerifyOtp }) {
+function LoginPanel({ mobile, setMobile, password, setPassword, loading, error, onLogin }) {
   return <main className="login-screen">
     <div className="login-decoration decoration-one" /><div className="login-decoration decoration-two" />
     <section className="login-card">
       <div className="login-brand"><span className="admin-brand-mark"><Icon name="shield" size={20} /></span><span>Expense<span>Admin</span><small>SECURE CONTROL PANEL</small></span></div>
       <div className="login-icon"><Icon name="shield" size={24} /></div>
       <h1>Admin sign in</h1>
-      <p>Verify your admin mobile number to view live app data.</p>
-      {!otpSent ? <form onSubmit={onSendOtp}>
+      <p>Sign in with the admin mobile number and password configured on the backend.</p>
+      <form onSubmit={onLogin}>
         <label htmlFor="admin-mobile">Mobile number</label>
         <div className="login-input"><span>+91</span><input id="admin-mobile" inputMode="numeric" autoComplete="tel-national" maxLength={10} value={mobile} onChange={(event) => setMobile(event.target.value.replace(/\D/g, '').slice(-10))} placeholder="10-digit number" required /></div>
-        <button className="login-submit" type="submit" disabled={loading}>{loading ? 'Sending OTP…' : 'Send verification code'}</button>
-      </form> : <form onSubmit={onVerifyOtp}>
-        <label htmlFor="admin-otp">4-digit OTP</label>
-        <input className="otp-input" id="admin-otp" inputMode="numeric" autoComplete="one-time-code" maxLength={4} value={otp} onChange={(event) => setOtp(event.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="••••" required />
-        {developmentOtp && <div className="development-code">Local development OTP: <strong>{developmentOtp}</strong></div>}
-        <button className="login-submit" type="submit" disabled={loading}>{loading ? 'Verifying…' : 'Verify and continue'}</button>
-        <button className="resend-link" type="button" onClick={() => { setOtpSent(false); setOtp('') }}>Use a different number</button>
-      </form>}
+        <label htmlFor="admin-password">Password</label>
+        <div className="login-input"><input id="admin-password" type="password" autoComplete="current-password" maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Admin password" required /></div>
+        <button className="login-submit" type="submit" disabled={loading}>{loading ? 'Signing in…' : 'Sign in'}</button>
+      </form>
       {error && <div className="login-error" role="alert">{error}</div>}
-      <div className="login-security"><Icon name="shield" size={15} /> Admin APIs require the mobile number configured on the backend.</div>
+      <div className="login-security"><Icon name="shield" size={15} /> Use your configured admin mobile number and password.</div>
     </section>
   </main>
 }
